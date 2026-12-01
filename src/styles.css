@@ -44,7 +44,8 @@
 .jlc-tenant-menu { z-index:5; position:absolute; top:calc(100% + 6px); right:0; width:max-content; min-width:min(260px,80vw); max-width:min(360px,80vw); max-height:60vh; overflow:auto; padding:6px; border:1px solid var(--jlc-line); border-radius:10px; background:white; box-shadow:0 6px 20px #00000016; }
 .jlc-tenant-menu button { display:flex; width:100%; align-items:center; justify-content:space-between; gap:16px; text-align:left; border:0; border-radius:5px; padding:9px 12px; background:white; color:var(--jlc-ink); }
 .jlc-tenant-menu button:hover,.jlc-tenant-menu button[aria-pressed=true] { background:var(--jlc-wash); }
-.jlc-tenant-menu .jlc-tenant-add { border-top:1px solid var(--jlc-line); margin-top:4px; border-radius:0; color:var(--jlc-action-ink); }
+.jlc-tenant-menu .jlc-tenant-add { color:var(--jlc-action-ink); }
+.jlc-tenant-menu .jlc-tenant-add:not(:first-child) { border-top:1px solid var(--jlc-line); margin-top:4px; border-radius:0; }
 .jlc-root .jlc-workspace-tabs { margin:0; padding:0 clamp(22px,4vw,48px); border-bottom:1px solid var(--jlc-line); background:#fff; }
 .jlc-tenant-choices { margin-top:16px; }
 .jlc-tenant-choices label { display:flex; gap:10px; align-items:center; padding:8px 0; cursor:pointer; }
@@ -982,3 +983,31 @@
 .jlc-root .jlc-auth-copy-fallback input { width:100%; min-width:0; padding:8px; border:1px solid #e5e7f0; border-radius:6px; color:#687086; font-size:12px; }
 .jlc-root .jlc-auth-status { margin:0; color:#777e96; font-size:12px; text-align:center; }
 @media(max-width:420px) { .jlc-root .jlc-auth-card,.jlc-root .jlc-auth-dialog[open] { padding:20px; } }
+
+
+/* v0.2.21 — auth modal spinner, coming soon gray state, DSH-style minimal tool composer */
+.jlc-root .jlc-auth-actions .jlc-auth-action.main:disabled { background:#e2e5f0; color:#777e96; cursor:not-allowed; opacity:1; }
+.jlc-auth-spinner { width:15px; height:15px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:jlcSpin .75s linear infinite; flex:none; }
+@keyframes jlcSpin { to { transform:rotate(360deg); } }
+.jlc-coming-soon { min-height:clamp(240px,40vh,400px); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; padding:32px 16px; }
+.jlc-coming-icon { display:grid; place-items:center; width:52px; height:52px; border-radius:14px; background:#edeff5; color:#8c93a6; }
+.jlc-coming-icon svg { width:26px; height:26px; }
+.jlc-coming-desc { margin:0; font-size:13px; color:#687086; }
+.jlc-root.jlc-workspace { display:flex; flex-direction:column; }
+.jlc-root.jlc-workspace .jlc-content { flex:1; width:100%; display:flex; flex-direction:column; }
+.jlc-root .jlc-capability-home { flex:1; display:flex; flex-direction:column; }
+.jlc-root .jlc-capability-card.jlc-tool-tile.selected { border-color:#2520b5; background:#f7f8ff; box-shadow:0 4px 14px rgba(37,32,181,.12); }
+.jlc-dsh-composer-wrap { width:100%; max-width:780px; margin:auto auto 0; padding-top:28px; }
+.jlc-dsh-composer { background:#fff; border:1px solid #d7dce8; border-radius:20px; box-shadow:0 4px 20px rgba(24,39,75,.06); transition:border-color .15s, box-shadow .15s; overflow:hidden; }
+.jlc-dsh-composer:focus-within { border-color:#7c9cf5; box-shadow:0 4px 22px rgba(37,32,181,.10); }
+.jlc-dsh-composer-input { display:block; width:100%; min-height:54px; max-height:160px; padding:16px 20px 8px; border:0; background:transparent; color:#181b33; font:14px/1.6 system-ui,-apple-system,"PingFang SC",sans-serif; resize:none; outline:none; }
+.jlc-dsh-composer-input::placeholder { color:#9aa1b2; }
+.jlc-dsh-composer-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 14px 12px 16px; }
+.jlc-dsh-tool-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 8px 4px 10px; border-radius:999px; background:#f2f4fb; color:#2520b5; font-size:12.5px; font-weight:500; line-height:1.2; }
+.jlc-dsh-tool-pill svg { width:14px; height:14px; flex:none; }
+.jlc-dsh-pill-close { display:inline-grid; place-items:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:transparent; color:#777e96; font-size:14px; line-height:1; cursor:pointer; }
+.jlc-dsh-pill-close:hover { background:#e3e7f7; color:#181b33; }
+.jlc-dsh-send { display:inline-grid; place-items:center; width:32px; height:32px; padding:0; border:0; border-radius:50%; background:#2520b5; color:#fff; cursor:pointer; transition:background .15s, transform .1s; flex:none; }
+.jlc-dsh-send:hover:not(:disabled) { background:#1e199e; }
+.jlc-dsh-send:disabled { background:#b8c7f8; cursor:default; opacity:1; }
+.jlc-dsh-send svg { width:16px; height:16px; }

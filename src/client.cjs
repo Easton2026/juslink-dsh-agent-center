@@ -535,6 +535,9 @@ function DetailToggle({ expanded, title, onClick }) {
 }
 function CapabilityPage({ ctx, tools, beforeLaunch, accountBusy, page }) {
   const [pending, setPending] = useState(null);
+  const [selectedTool, setSelectedTool] = useState(null);
+  const [toolInput, setToolInput] = useState('');
+  const toolInputRef = useRef(null);
   const [error, setError] = useState('');
   const [experts, setExperts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -646,8 +649,8 @@ function CapabilityPage({ ctx, tools, beforeLaunch, accountBusy, page }) {
   function capabilityCard(entry, isExpert) {
     const personal = isExpert && entry.scope === 'personal';
     const description = pending === entry.id ? '正在处理…' : entry.description;
-    if (!isExpert) return h('button', {type:'button',className:'jlc-tool-row jlc-capability-card jlc-tool-tile',
-      key:'tool-'+entry.id,disabled:!!pending || accountBusy,onClick:()=>start(entry),'aria-label':entry.title},
+    if (!isExpert) return h('button', {type:'button',className:'jlc-tool-row jlc-capability-card jlc-tool-tile'+(selectedTool===entry.id?' selected':''),
+      key:'tool-'+entry.id,disabled:!!pending || accountBusy,'aria-pressed':selectedTool===entry.id,onClick:()=>{setSelectedTool(entry.id);requestAnimationFrame(()=>toolInputRef.current?.focus());},'aria-label':entry.title},
       h('span',{className:'jlc-tile-body'},
         h('span',{className:'jlc-tool-text'},h('strong',{title:entry.title},entry.title),
           h('span',{className:'jlc-cap-description',title:entry.description || undefined},description)),
@@ -675,7 +678,60 @@ function CapabilityPage({ ctx, tools, beforeLaunch, accountBusy, page }) {
       h('div', { className: 'jlc-cap-grid jlc-cap-grid-experts' }, ...visible.map(entry => capabilityCard(entry, true))),
       loading && h('p', { className: 'jlc-muted jlc-cap-status', role: 'status' }, '正在读取个人场景专家…'),
       catalogError && h('p', { className: 'jlc-skill-error', role: 'alert' }, catalogError)) :
-      tools.length ? h('div', { className: 'jlc-cap-grid jlc-cap-grid-tools' }, ...tools.map(gatewayEntry).map(entry => capabilityCard(entry, false))) :
+      tools.length ? (() => {
+        const entries = tools.map(gatewayEntry);
+        const activeEntry = entries.find(e => e.id === selectedTool) || null;
+        const placeholders = {
+          'sky-vigil-manage-subscription': '输入要新增、修改或删除的订阅信息，按 Enter 发送…',
+          'sky-vigil-find-subscriptions': '输入业务类型和单号，例如：海运提单 EGLV149605489670…',
+          'sky-vigil-tracking': '输入单号或想查看的追踪详情，按 Enter 发送…',
+          'sky-vigil-overview': '直接按 Enter 查看订阅统计概览，或输入筛选条件…',
+          'sky-vigil-reference': '输入要查询的承运商、港口或状态含义…',
+        };
+        function submitTool() {
+          if (!activeEntry || pending || accountBusy) return;
+          const q = toolInput.trim();
+          const prompt = q
+            ? (activeEntry.id === 'sky-vigil-find-subscriptions' ? '查一票智链订阅：' + q : activeEntry.prompt + '\n\n我的具体需求：' + q)
+            : activeEntry.prompt;
+          void start({ ...activeEntry, prompt });
+        }
+        return h(React.Fragment, null,
+          h('div', { className: 'jlc-cap-grid jlc-cap-grid-tools' }, ...entries.map(entry => capabilityCard(entry, false))),
+          activeEntry && h('div', { className: 'jlc-dsh-composer-wrap' },
+            h('div', { className: 'jlc-dsh-composer' },
+              h('textarea', {
+                ref: toolInputRef,
+                className: 'jlc-dsh-composer-input',
+                rows: 2,
+                value: toolInput,
+                disabled: !!pending || accountBusy,
+                placeholder: placeholders[activeEntry.id] || '输入你的具体需求，按 Enter 发送…',
+                onChange: e => setToolInput(e.target.value),
+                onKeyDown: e => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                    e.preventDefault();
+                    submitTool();
+                  }
+                },
+              }),
+              h('div', { className: 'jlc-dsh-composer-foot' },
+                h('span', { className: 'jlc-dsh-tool-pill' },
+                  h(CapabilityIcon, { kind: activeEntry.icon || 'box' }),
+                  h('span', null, activeEntry.title),
+                  h('button', { type: 'button', className: 'jlc-dsh-pill-close', 'aria-label': '关闭输入框', onClick: () => setSelectedTool(null) }, '×')),
+                h('button', {
+                  type: 'button',
+                  className: 'jlc-dsh-send',
+                  disabled: !!pending || accountBusy,
+                  'aria-label': pending === activeEntry.id ? '正在发送' : '发送',
+                  title: '发送 (Enter)',
+                  onClick: submitTool,
+                }, pending === activeEntry.id
+                  ? h('span', { className: 'jlc-auth-spinner', 'aria-hidden': true })
+                  : h('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+                      h('path', { d: 'M12 19V5M5 12l7-7 7 7' })))))));
+      })() :
         h('p', { className: 'jlc-muted' }, '当前账号没有可用的智链工具。'));
 }
 function ExpertIllustration({ kind }) {
@@ -850,8 +906,9 @@ function TenantMenu({ tenants, active, onSelect, onAdd, onRemove, busy }) {
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
+  const tenantText = active?.name || (tenants.length ? '未选择' : '无授权租户');
   return h('div', { className: 'jlc-tenant', ref: root },
-    button(h(React.Fragment, null, h(CapabilityIcon, { kind:'building' }), h('span', { className:'jlc-tenant-label' }, '当前租户'), h('strong', { title:active?.name || '未选择' }, active?.name || '未选择'), h('i', { 'aria-hidden': true })),
+    button(h(React.Fragment, null, h(CapabilityIcon, { kind:'building' }), h('span', { className:'jlc-tenant-label' }, '当前租户'), h('strong', { title: tenantText }, tenantText), h('i', { 'aria-hidden': true })),
       () => toggle(!open), { ref: trigger, className: 'jlc-tenant-trigger', disabled: busy, 'aria-expanded': open }),
     open && h('div', { className: 'jlc-tenant-menu' },
       ...tenants.map(item => h('div', { key: item.id, className: 'jlc-tenant-row', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px' } },
@@ -862,6 +919,13 @@ function TenantMenu({ tenants, active, onSelect, onAdd, onRemove, busy }) {
           () => { toggle(false); onSelect(item); }, { style: { background: 'none', border: '0', textAlign: 'left', flex: 1, cursor: 'pointer', padding: '4px 0' }, 'aria-pressed': item.id === active?.id }),
         onRemove && tenants.length > 1 && button('移除', e => { e.stopPropagation(); onRemove(item); }, { style: { background: 'none', border: '0', color: '#c00', fontSize: '12px', cursor: 'pointer', padding: '2px 4px', opacity: 0.75 }, title: '移除此企业授权' }))),
       button('＋ 新增企业/租户授权', () => { trigger.current?.focus({ preventScroll: true }); toggle(false); onAdd(); }, { className: 'jlc-tenant-add' })));
+}
+function ComingSoon({ tab }) {
+  const kind = tab === 'experts' ? 'expert' : 'layers';
+  const desc = tab === 'experts' ? '场景专家功能即将上线，敬请期待。' : '我的技能功能即将上线，敬请期待。';
+  return h('section', { className: 'jlc-coming-soon', role: 'status', 'aria-label': '即将上线' },
+    h('div', { className: 'jlc-coming-icon', 'aria-hidden': true }, h(CapabilityIcon, { kind })),
+    h('p', { className: 'jlc-coming-desc' }, desc));
 }
 function Panel({ ctx, workspace, beforeLaunch, authDialog, accountBusy, accountError, changeAccount, onAdd }) {
   const { tenants, activeTenant } = workspace;
@@ -888,8 +952,8 @@ function Panel({ ctx, workspace, beforeLaunch, authDialog, accountBusy, accountE
     h('nav', { className: 'jlc-tabs jlc-workspace-tabs jlc-float-nav', 'aria-label': 'JusBuddy 工作区' }, ...tabs.map(([id, label, kind]) => button(h(React.Fragment, null, h(CapabilityIcon, { kind }), h('span', null, label)), () => setTab(id), { key: id, 'aria-current': tab === id ? 'page' : undefined, className: tab === id ? 'selected' : '' }))),
     h('main', { className: 'jlc-content' },
       accountError && h('p', { role: 'alert', className: 'jlc-skill-error' }, accountError),
-      (tab === 'tools' || tab === 'experts') && h(CapabilityPage, { key:tab, page:tab, ctx, tools, beforeLaunch, accountBusy }),
-      tab === 'skills' && h(SkillPage, { ctx }))), authDialog);
+      tab === 'tools' && h(CapabilityPage, { key:tab, page:tab, ctx, tools, beforeLaunch, accountBusy }),
+      (tab === 'experts' || tab === 'skills') && h(ComingSoon, { tab }))), authDialog);
 }
 async function authRequest(action, signal, data) {
   const response = await fetch('juslink-auth/' + action, { method: 'POST', credentials: 'same-origin',
@@ -1051,15 +1115,20 @@ function WorkspacePanel({ ctx }) {
     const controller = new AbortController();
     active.current = controller;
     setAccountError('');
-    setDialog({ state: 'starting', mode });
+    const autoOpen = mode !== 'add';
+    setDialog({ state: 'starting', mode, launched: false });
     async function run(action) {
       try {
         const result = await authRequest(action, controller.signal);
         if (controller.signal.aborted) return;
         updateWorkspace(result);
-        if (action === 'start' && result.url) window.open(result.url, '_blank', 'noopener,noreferrer');
+        let didOpen = false;
+        if (action === 'start' && autoOpen && result.url) {
+          window.open(result.url, '_blank', 'noopener,noreferrer');
+          didOpen = true;
+        }
         if (result.state === 'waiting') {
-          setDialog(previous => ({ ...previous, ...result }));
+          setDialog(previous => ({ ...previous, ...result, launched: Boolean(previous?.launched || didOpen) }));
           timer.current = setTimeout(() => void run('progress'), 1200);
           return;
         }
@@ -1072,20 +1141,33 @@ function WorkspacePanel({ ctx }) {
     void run('start');
   }
 
+  function launchAuthorization(url) {
+    if (!url) return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setDialog(previous => previous ? { ...previous, launched: true } : previous);
+  }
+
   let authDialog;
   if (dialog) {
     const waiting = dialog.state === 'waiting';
     const starting = dialog.state === 'starting';
     const needed = dialog.state === 'required';
     const adding = dialog.mode === 'add';
+    const launched = Boolean(dialog.launched);
     authDialog = h(AuthorizationCard, {
       onDismiss: dismiss,
       kind: starting || waiting ? (adding?'building':'clock') : needed?'shield':'alert',
       title: starting ? (adding?'新增租户授权':'正在准备登录') : waiting ? (adding?'新增租户授权':'等待授权') : needed ? '请先授权使用智链' : '暂时无法完成授权',
       detail: starting ? '正在准备授权链接，请稍候。' : waiting ? (adding?'使用智链账号登录，选择本次需要授权的租户，即可连接对应的业务服务。':'请在浏览器中完成授权，成功后返回 JusBuddy。') : needed ? '使用智链账号授权后，即可继续当前操作。' : dialog.detail || '请稍后重试。',
     }, h('div', { className: 'jlc-auth-actions' },
-      waiting && dialog.url && h('a', { className: 'jlc-auth-action main', href: dialog.url, target: '_blank', rel: 'noopener noreferrer' }, '前往授权', h(AuthGlyph,{kind:'external'})),
-      waiting && dialog.url && h(AuthorizationCopy,{key:dialog.url,url:dialog.url}),
+      waiting && dialog.url && h('button', {
+        type: 'button',
+        className: 'jlc-auth-action main',
+        disabled: launched,
+        onClick: () => launchAuthorization(dialog.url),
+      }, launched ? h(React.Fragment, null, h('span', { className: 'jlc-auth-spinner', 'aria-hidden': true }), '授权中…')
+        : h(React.Fragment, null, '前往授权', h(AuthGlyph, { kind: 'external' }))),
+      waiting && dialog.url && launched && h(AuthorizationCopy, { key: dialog.url, url: dialog.url }),
       waiting && !dialog.url && h('p',{className:'jlc-auth-status',role:'status'},'正在等待授权结果…'),
       starting && h('p',{className:'jlc-auth-status',role:'status'},'正在准备授权…'),
       !waiting && !starting && button(needed ? '前往授权' : '重试', () => startAuthorization(adding?'add':'required'), { className: 'jlc-auth-action main' })));
